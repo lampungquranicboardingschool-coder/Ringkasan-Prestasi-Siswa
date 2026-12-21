@@ -1,0 +1,6 @@
+{
+  "name": "SIPRES LQBS",
+  "description": "Sistem Informasi Prestasi Siswa SMP IT dan SMK IT Lampung Qur'anic Bilingual School.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,222 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Akun pengguna SIPRES LQBS beserta peran dan hak akses.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "operator", "pembimbing", "wali_kelas", "siswa"] },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "kelasAssigned": { "type": "string", "maxLength": 60 },
+        "studentNis": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Dokumen penanda hak akses administrator tepercaya.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Setting": {
+      "title": "Setting",
+      "description": "Konfigurasi sistem seperti poin, pengali tingkat, tahun ajaran aktif, dan identitas sekolah.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["points", "academic_years", "school"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data induk siswa SMP IT dan SMK IT LQBS.",
+      "type": "object",
+      "properties": {
+        "nis": { "type": "string", "maxLength": 40 },
+        "nisn": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 140 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "level": { "type": "string", "enum": ["SMP IT", "SMK IT"] },
+        "kelas": { "type": "string", "maxLength": 60 },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "homeroomTeacher": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Aktif", "Lulus", "Pindah", "Nonaktif"] },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nis", "nisn", "fullName", "gender", "level", "kelas", "academicYear", "homeroomTeacher", "status"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Data guru pembimbing dan wali kelas LQBS.",
+      "type": "object",
+      "properties": {
+        "nip": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 140 },
+        "roleTitle": { "type": "string", "maxLength": 100 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "homeroomClass": { "type": "string", "maxLength": 60 },
+        "level": { "type": "string", "enum": ["SMP IT", "SMK IT", "Umum"] },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nip", "fullName", "roleTitle", "level", "status"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Kategori dan subkategori perlombaan prestasi siswa.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 30 },
+        "name": { "type": "string", "maxLength": 120 },
+        "group": { "type": "string", "enum": ["akademik", "nonakademik"] },
+        "subcategories": { "type": "array" },
+        "description": { "type": "string", "maxLength": 400 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "group", "subcategories", "active"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Data pencatatan prestasi individu maupun tim siswa LQBS.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "categoryName": { "type": "string", "maxLength": 120 },
+        "categoryGroup": { "type": "string", "enum": ["akademik", "nonakademik"] },
+        "subcategory": { "type": "string", "maxLength": 120 },
+        "organizer": { "type": "string", "maxLength": 180 },
+        "level": { "type": "string", "enum": ["Sekolah", "Kecamatan", "Kabupaten", "Provinsi", "Nasional", "Internasional"] },
+        "award": { "type": "string", "enum": ["Juara 1", "Juara 2", "Juara 3", "Harapan 1", "Harapan 2", "Harapan 3", "Finalis", "Peserta", "Penghargaan Khusus"] },
+        "basePoints": { "type": "number" },
+        "levelMultiplier": { "type": "number" },
+        "totalPoints": { "type": "number" },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "location": { "type": "string", "maxLength": 180 },
+        "advisorName": { "type": "string", "maxLength": 140 },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "homeroomNote": { "type": "string", "maxLength": 600 },
+        "isTeam": { "type": "boolean" },
+        "participantIds": { "type": "array" },
+        "participantsSummary": { "type": "array" },
+        "primaryStudentId": { "type": "string", "maxLength": 128 },
+        "primaryStudentName": { "type": "string", "maxLength": 140 },
+        "primaryStudentClass": { "type": "string", "maxLength": 60 },
+        "primaryStudentLevel": { "type": "string", "enum": ["SMP IT", "SMK IT"] },
+        "certificateUrl": { "type": "string", "maxLength": 600 },
+        "certificateName": { "type": "string", "maxLength": 180 },
+        "hasCertificateUpload": { "type": "boolean" },
+        "photoUrl": { "type": "string", "maxLength": 600 },
+        "hasPhotoUpload": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "pending", "approved", "rejected", "revision"] },
+        "isPublic": { "type": "boolean" },
+        "verificationNote": { "type": "string", "maxLength": 600 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "verifiedByName": { "type": "string", "maxLength": 120 },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "submittedByRole": { "type": "string", "enum": ["super_admin", "operator", "pembimbing", "wali_kelas", "siswa"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "categoryId", "categoryName", "categoryGroup", "organizer", "level", "award", "basePoints", "levelMultiplier", "totalPoints", "eventDate", "academicYear", "isTeam", "participantIds", "participantsSummary", "primaryStudentId", "primaryStudentName", "primaryStudentClass", "primaryStudentLevel", "status", "isPublic", "submittedByUid", "submittedByName", "submittedByRole"]
+    },
+    "AchievementMedia": {
+      "title": "AchievementMedia",
+      "description": "Lampiran terkompresi (sertifikat/foto) terpisah agar kueri daftar prestasi tetap ringan.",
+      "type": "object",
+      "properties": {
+        "achievementId": { "type": "string", "maxLength": 128 },
+        "certificateDataUrl": { "type": "string", "maxLength": 450000 },
+        "certificateName": { "type": "string", "maxLength": 180 },
+        "photoDataUrl": { "type": "string", "maxLength": 450000 },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["achievementId", "uploadedByUid", "isPublic"]
+    },
+    "AchievementLog": {
+      "title": "AchievementLog",
+      "description": "Riwayat perubahan status dan verifikasi prestasi.",
+      "type": "object",
+      "properties": {
+        "achievementId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 120 },
+        "fromStatus": { "type": "string", "maxLength": 40 },
+        "toStatus": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 600 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["achievementId", "action", "toStatus", "actorUid", "actorName"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notifikasi pengajuan, verifikasi, revisi, dan prestasi terbaru.",
+      "type": "object",
+      "properties": {
+        "recipientRole": { "type": "string", "maxLength": 40 },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 400 },
+        "type": { "type": "string", "enum": ["submission", "approved", "rejected", "revision", "reminder", "info"] },
+        "achievementId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "isRead", "createdByUid"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Catatan audit aktivitas pengguna sistem.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "targetType"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "Profil pengguna dan peran RBAC" },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Daftar penanda admin tepercaya" },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/Setting" }, "description": "Pengaturan poin, tahun ajaran, dan profil sekolah" },
+    "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Database induk siswa SMP IT & SMK IT" },
+    "/teachers/{teacherId}": { "schema": { "$ref": "#/entities/Teacher" }, "description": "Database guru pembimbing & wali kelas" },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Kategori dan cabang prestasi" },
+    "/achievements/{achievementId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "Data utama prestasi siswa" },
+    "/achievementMedia/{mediaId}": { "schema": { "$ref": "#/entities/AchievementMedia" }, "description": "Lampiran media/sertifikat terkompresi" },
+    "/achievementLogs/{logId}": { "schema": { "$ref": "#/entities/AchievementLog" }, "description": "Riwayat verifikasi & perubahan status" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "Notifikasi sistem" },
+    "/activityLogs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Audit log aktivitas" }
+  }
+}

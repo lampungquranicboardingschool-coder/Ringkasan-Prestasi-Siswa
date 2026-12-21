@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-lqbs-navy: #0B2A4A;
+  --color-lqbs-navy-deep: #071D34;
+  --color-lqbs-navy-mid: #133E68;
+  --color-lqbs-teal: #0D7A7E;
+  --color-lqbs-teal-dark: #0A6165;
+  --color-lqbs-gold: #C69214;
+  --color-lqbs-gold-light: #E2B84A;
+  --color-lqbs-gold-ink: #8E6506;
+  --color-lqbs-canvas: #F4F7FA;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #F4F7FA;
+  color: #0F172A;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.islamic-pattern-bg {
+  background-image: url("data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23E2B84A' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M32 4l8 12 14 2-10 10 2 14-14-6-14 6 2-14-10-10 14-2z'/%3E%3Ccircle cx='32' cy='32' r='22' stroke-opacity='0.08'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+/* Custom thin scrollbar for sidebar and tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(11, 42, 74, 0.18);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(11, 42, 74, 0.32);
+}
+
+/* Smooth fade-in */
+@keyframes sipresFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sipres-fade {
+  animation: sipresFade 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Print / PDF official report formatting */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    font-size: 11px !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-container {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .print-break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+.print-only {
+  display: none;
+}

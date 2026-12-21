@@ -1,0 +1,501 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Core Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'lampungquranicboardingschool@gmail.com';
+    }
+
+    function isAdminDoc() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function userDocExists() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function myRole() {
+      return isBootstrapAdmin()
+        ? 'super_admin'
+        : (userDocExists()
+            ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+            : 'none');
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapAdmin() || isAdminDoc() || (isVerifiedUser() && myRole() == 'super_admin');
+    }
+
+    function isOperatorOrAdmin() {
+      return isSuperAdmin() || (isVerifiedUser() && myRole() == 'operator');
+    }
+
+    function isStaff() {
+      return isSuperAdmin() || (isVerifiedUser() && myRole() in ['operator', 'pembimbing', 'wali_kelas']);
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidUrlString(data, field, maxLen) {
+      return !(field in data) || (
+        data[field] is string
+        && data[field].size() <= maxLen
+        && (data[field] == '' || data[field].matches('^https://.*') || data[field].matches('^/.*'))
+      );
+    }
+
+    function isValidDataUrl(data, field, maxLen) {
+      return !(field in data) || (
+        data[field] is string
+        && data[field].size() <= maxLen
+        && (
+          data[field] == ''
+          || data[field].matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+          || data[field].matches('^data:application/pdf;base64,.*')
+        )
+      );
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'status', 'kelasAssigned', 'studentNis', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 120
+        && data.role in ['super_admin', 'operator', 'pembimbing', 'wali_kelas', 'siswa']
+        && data.status in ['active', 'inactive']
+        && isValidOptionalString(data, 'kelasAssigned', 60)
+        && isValidOptionalString(data, 'studentNis', 40)
+        && isValidUrlString(data, 'photoUrl', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSetting(data, settingId) {
+      return data.keys().hasAll(['type', 'updatedAt'])
+        && data.keys().size() <= 20
+        && data.type == settingId
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['nis', 'nisn', 'fullName', 'gender', 'level', 'kelas', 'academicYear', 'homeroomTeacher', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['nis', 'nisn', 'fullName', 'gender', 'level', 'kelas', 'academicYear', 'photoUrl', 'homeroomTeacher', 'status', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.nis is string && data.nis.size() > 0 && data.nis.size() <= 40
+        && data.nisn is string && data.nisn.size() > 0 && data.nisn.size() <= 40
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 140
+        && data.gender in ['L', 'P']
+        && data.level in ['SMP IT', 'SMK IT']
+        && data.kelas is string && data.kelas.size() > 0 && data.kelas.size() <= 60
+        && data.academicYear is string && data.academicYear.size() > 0 && data.academicYear.size() <= 20
+        && data.homeroomTeacher is string && data.homeroomTeacher.size() <= 120
+        && data.status in ['Aktif', 'Lulus', 'Pindah', 'Nonaktif']
+        && isValidUrlString(data, 'photoUrl', 500)
+        && isValidOptionalString(data, 'ownerUid', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll(['nip', 'fullName', 'roleTitle', 'level', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['nip', 'fullName', 'roleTitle', 'subject', 'homeroomClass', 'level', 'status', 'createdAt', 'updatedAt'])
+        && data.nip is string && data.nip.size() > 0 && data.nip.size() <= 40
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 140
+        && data.roleTitle is string && data.roleTitle.size() > 0 && data.roleTitle.size() <= 100
+        && isValidOptionalString(data, 'subject', 100)
+        && isValidOptionalString(data, 'homeroomClass', 60)
+        && data.level in ['SMP IT', 'SMK IT', 'Umum']
+        && data.status in ['Aktif', 'Nonaktif']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['code', 'name', 'group', 'subcategories', 'active', 'createdAt'])
+        && data.keys().hasOnly(['code', 'name', 'group', 'subcategories', 'description', 'active', 'createdAt'])
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 30
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.group in ['akademik', 'nonakademik']
+        && data.subcategories is list && data.subcategories.size() <= 30
+        && (data.subcategories.size() == 0 || data.subcategories[0] is string)
+        && isValidOptionalString(data, 'description', 400)
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAchievement(data) {
+      return data.keys().hasAll([
+          'title', 'categoryId', 'categoryName', 'categoryGroup', 'organizer',
+          'level', 'award', 'basePoints', 'levelMultiplier', 'totalPoints',
+          'eventDate', 'academicYear', 'isTeam', 'participantIds', 'participantsSummary',
+          'primaryStudentId', 'primaryStudentName', 'primaryStudentClass', 'primaryStudentLevel',
+          'status', 'isPublic', 'submittedByUid', 'submittedByName', 'submittedByRole',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'categoryId', 'categoryName', 'categoryGroup', 'subcategory', 'organizer',
+          'level', 'award', 'basePoints', 'levelMultiplier', 'totalPoints',
+          'eventDate', 'location', 'advisorName', 'academicYear', 'description', 'notes', 'homeroomNote',
+          'isTeam', 'participantIds', 'participantsSummary',
+          'primaryStudentId', 'primaryStudentName', 'primaryStudentClass', 'primaryStudentLevel',
+          'certificateUrl', 'certificateName', 'hasCertificateUpload', 'photoUrl', 'hasPhotoUpload',
+          'status', 'isPublic', 'verificationNote', 'verifiedBy', 'verifiedByName', 'verifiedAt',
+          'submittedByUid', 'submittedByName', 'submittedByRole', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.categoryId is string && data.categoryId.size() > 0 && data.categoryId.size() <= 128
+        && data.categoryName is string && data.categoryName.size() > 0 && data.categoryName.size() <= 120
+        && data.categoryGroup in ['akademik', 'nonakademik']
+        && isValidOptionalString(data, 'subcategory', 120)
+        && data.organizer is string && data.organizer.size() > 0 && data.organizer.size() <= 180
+        && data.level in ['Sekolah', 'Kecamatan', 'Kabupaten', 'Provinsi', 'Nasional', 'Internasional']
+        && data.award in ['Juara 1', 'Juara 2', 'Juara 3', 'Harapan 1', 'Harapan 2', 'Harapan 3', 'Finalis', 'Peserta', 'Penghargaan Khusus']
+        && data.basePoints is number && data.basePoints >= 0 && data.basePoints <= 1000
+        && data.levelMultiplier is number && data.levelMultiplier >= 0 && data.levelMultiplier <= 20
+        && data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 20000
+        && data.eventDate is string && data.eventDate.size() > 0 && data.eventDate.size() <= 20
+        && isValidOptionalString(data, 'location', 180)
+        && isValidOptionalString(data, 'advisorName', 140)
+        && data.academicYear is string && data.academicYear.size() > 0 && data.academicYear.size() <= 20
+        && isValidOptionalString(data, 'description', 1000)
+        && isValidOptionalString(data, 'notes', 600)
+        && isValidOptionalString(data, 'homeroomNote', 600)
+        && data.isTeam is bool
+        && data.participantIds is list && data.participantIds.size() > 0 && data.participantIds.size() <= 20
+        && data.participantIds[0] is string
+        && data.participantsSummary is list && data.participantsSummary.size() > 0 && data.participantsSummary.size() <= 20
+        && data.participantsSummary[0] is string
+        && data.primaryStudentId is string && data.primaryStudentId.size() > 0 && data.primaryStudentId.size() <= 128
+        && data.primaryStudentName is string && data.primaryStudentName.size() > 0 && data.primaryStudentName.size() <= 140
+        && data.primaryStudentClass is string && data.primaryStudentClass.size() > 0 && data.primaryStudentClass.size() <= 60
+        && data.primaryStudentLevel in ['SMP IT', 'SMK IT']
+        && isValidUrlString(data, 'certificateUrl', 600)
+        && isValidOptionalString(data, 'certificateName', 180)
+        && (!('hasCertificateUpload' in data) || data.hasCertificateUpload is bool)
+        && isValidUrlString(data, 'photoUrl', 600)
+        && (!('hasPhotoUpload' in data) || data.hasPhotoUpload is bool)
+        && data.status in ['draft', 'pending', 'approved', 'rejected', 'revision']
+        && data.isPublic is bool
+        && isValidOptionalString(data, 'verificationNote', 600)
+        && isValidOptionalString(data, 'verifiedBy', 128)
+        && isValidOptionalString(data, 'verifiedByName', 120)
+        && (!('verifiedAt' in data) || data.verifiedAt is timestamp || data.verifiedAt == null)
+        && data.submittedByUid is string && data.submittedByUid.size() > 0 && data.submittedByUid.size() <= 128
+        && data.submittedByName is string && data.submittedByName.size() > 0 && data.submittedByName.size() <= 120
+        && data.submittedByRole in ['super_admin', 'operator', 'pembimbing', 'wali_kelas', 'siswa']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll(['achievementId', 'uploadedByUid', 'isPublic', 'updatedAt'])
+        && data.keys().hasOnly(['achievementId', 'certificateDataUrl', 'certificateName', 'photoDataUrl', 'uploadedByUid', 'isPublic', 'updatedAt'])
+        && data.achievementId is string && data.achievementId.size() > 0 && data.achievementId.size() <= 128
+        && isValidDataUrl(data, 'certificateDataUrl', 450000)
+        && isValidOptionalString(data, 'certificateName', 180)
+        && isValidDataUrl(data, 'photoDataUrl', 450000)
+        && data.uploadedByUid is string && data.uploadedByUid.size() > 0 && data.uploadedByUid.size() <= 128
+        && data.isPublic is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAchievementLog(data) {
+      return data.keys().hasAll(['achievementId', 'action', 'toStatus', 'actorUid', 'actorName', 'createdAt'])
+        && data.keys().hasOnly(['achievementId', 'action', 'fromStatus', 'toStatus', 'note', 'actorUid', 'actorName', 'createdAt'])
+        && data.achievementId is string && data.achievementId.size() > 0 && data.achievementId.size() <= 128
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 120
+        && isValidOptionalString(data, 'fromStatus', 40)
+        && data.toStatus is string && data.toStatus.size() > 0 && data.toStatus.size() <= 40
+        && isValidOptionalString(data, 'note', 600)
+        && data.actorUid is string && data.actorUid.size() > 0 && data.actorUid.size() <= 128
+        && data.actorName is string && data.actorName.size() > 0 && data.actorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'type', 'isRead', 'createdByUid', 'createdAt'])
+        && data.keys().hasOnly(['recipientRole', 'recipientUid', 'title', 'message', 'type', 'achievementId', 'isRead', 'createdByUid', 'createdAt'])
+        && isValidOptionalString(data, 'recipientRole', 40)
+        && isValidOptionalString(data, 'recipientUid', 128)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 400
+        && data.type in ['submission', 'approved', 'rejected', 'revision', 'reminder', 'info']
+        && isValidOptionalString(data, 'achievementId', 128)
+        && data.isRead is bool
+        && data.createdByUid is string && data.createdByUid.size() > 0 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'targetType', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorName', 'actorRole', 'action', 'targetType', 'targetId', 'details', 'createdAt'])
+        && data.actorUid is string && data.actorUid.size() > 0 && data.actorUid.size() <= 128
+        && data.actorName is string && data.actorName.size() > 0 && data.actorName.size() <= 120
+        && data.actorRole is string && data.actorRole.size() > 0 && data.actorRole.size() <= 40
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 120
+        && data.targetType is string && data.targetType.size() > 0 && data.targetType.size() <= 60
+        && isValidOptionalString(data, 'targetId', 128)
+        && isValidOptionalString(data, 'details', 400)
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Users (PII isolated) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isOperatorOrAdmin());
+      allow list: if isOperatorOrAdmin();
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth.uid == userId
+            && incoming().uid == request.auth.uid
+            && incoming().role == (isBootstrapAdmin() ? 'super_admin' : 'siswa')
+            && incoming().status == 'active')
+          || isSuperAdmin()
+        );
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (request.auth.uid == userId
+              && incoming().role == existing().role
+              && incoming().status == existing().status
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'kelasAssigned', 'studentNis', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isSuperAdmin() && userId != request.auth.uid;
+    }
+
+    // ---- Trusted Admin Markers ----
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(adminId) && isSuperAdmin() && isValidAdminMarker(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isSuperAdmin() && adminId != request.auth.uid;
+    }
+
+    // ---- Settings (public read for points/years/branding, admin write) ----
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId in ['points', 'academic_years', 'school'];
+      allow list: if resource.data.type in ['points', 'academic_years', 'school'];
+      allow create, update: if isValidId(settingId)
+        && settingId in ['points', 'academic_years', 'school']
+        && isSuperAdmin()
+        && isValidSetting(incoming(), settingId)
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---- Students ----
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(studentId)
+        && isOperatorOrAdmin()
+        && isValidStudent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId)
+        && isValidStudent(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isOperatorOrAdmin();
+      allow delete: if isValidId(studentId) && isSuperAdmin();
+    }
+
+    // ---- Teachers ----
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(teacherId)
+        && isSuperAdmin()
+        && isValidTeacher(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(teacherId)
+        && isValidTeacher(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isSuperAdmin();
+      allow delete: if isValidId(teacherId) && isSuperAdmin();
+    }
+
+    // ---- Categories (public read for gallery filters) ----
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if resource.data.active == true || isStaff();
+      allow create: if isValidId(categoryId)
+        && isSuperAdmin()
+        && isValidCategory(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().createdAt == existing().createdAt
+        && isSuperAdmin();
+      allow delete: if isValidId(categoryId) && isSuperAdmin();
+    }
+
+    // ---- Achievements ----
+    match /achievements/{achievementId} {
+      allow get: if isValidId(achievementId) && (
+        (existing().status == 'approved' && existing().isPublic == true)
+        || (isSignedIn() && (isStaff() || existing().submittedByUid == request.auth.uid || existing().status == 'approved'))
+      );
+
+      allow list: if (resource.data.status == 'approved' && resource.data.isPublic == true)
+        || (isSignedIn() && (isStaff() || resource.data.submittedByUid == request.auth.uid || resource.data.status == 'approved'));
+
+      allow create: if isValidId(achievementId)
+        && isVerifiedUser()
+        && isValidAchievement(incoming())
+        && incoming().submittedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isOperatorOrAdmin()
+          || (incoming().status in ['draft', 'pending'] && incoming().isPublic == false)
+        );
+
+      allow update: if isValidId(achievementId)
+        && isVerifiedUser()
+        && isValidAchievement(incoming())
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOperatorOrAdmin()
+          || (myRole() == 'wali_kelas'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['homeroomNote', 'updatedAt']))
+          || (existing().submittedByUid == request.auth.uid
+              && existing().status in ['draft', 'pending', 'revision']
+              && incoming().status in ['draft', 'pending']
+              && incoming().isPublic == existing().isPublic
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'categoryId', 'categoryName', 'categoryGroup', 'subcategory',
+                'organizer', 'level', 'award', 'basePoints', 'levelMultiplier', 'totalPoints',
+                'eventDate', 'location', 'advisorName', 'academicYear', 'description', 'notes',
+                'isTeam', 'participantIds', 'participantsSummary',
+                'primaryStudentId', 'primaryStudentName', 'primaryStudentClass', 'primaryStudentLevel',
+                'certificateUrl', 'certificateName', 'hasCertificateUpload', 'photoUrl', 'hasPhotoUpload',
+                'status', 'updatedAt'
+              ]))
+        );
+
+      allow delete: if isValidId(achievementId) && (
+        isSuperAdmin()
+        || (isVerifiedUser() && existing().submittedByUid == request.auth.uid && existing().status == 'draft')
+      );
+    }
+
+    // ---- Achievement Media ----
+    match /achievementMedia/{mediaId} {
+      allow get: if isValidId(mediaId) && (
+        existing().isPublic == true
+        || (isSignedIn() && (isStaff() || existing().uploadedByUid == request.auth.uid))
+      );
+      allow list: if false;
+      allow create, update: if isValidId(mediaId)
+        && isVerifiedUser()
+        && isValidMedia(incoming())
+        && incoming().updatedAt == request.time
+        && (isOperatorOrAdmin() || incoming().uploadedByUid == request.auth.uid);
+      allow delete: if isValidId(mediaId) && (isSuperAdmin() || (isVerifiedUser() && existing().uploadedByUid == request.auth.uid));
+    }
+
+    // ---- Achievement Verification Logs ----
+    match /achievementLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidAchievementLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---- Notifications ----
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        isStaff() || existing().recipientUid == request.auth.uid || existing().recipientRole == 'all' || existing().recipientRole == 'siswa'
+      );
+      allow list: if isSignedIn() && (
+        isStaff() || resource.data.recipientUid == request.auth.uid || resource.data.recipientRole == 'all' || resource.data.recipientRole == 'siswa'
+      );
+      allow create: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+        && (isStaff() || existing().recipientUid == request.auth.uid);
+      allow delete: if isValidId(notificationId) && isSuperAdmin();
+    }
+
+    // ---- Activity Logs ----
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isOperatorOrAdmin();
+      allow list: if isOperatorOrAdmin();
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidActivityLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
